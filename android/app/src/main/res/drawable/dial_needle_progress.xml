@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- generated: the needle is the right edge of a 9-patch scaled horizontally by the progress level -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+  <item android:id="@android:id/progress">
+    <scale android:scaleWidth="100%" android:scaleGravity="left|fill_vertical" android:drawable="@drawable/dial_needle"/>
+  </item>
+</layer-list>

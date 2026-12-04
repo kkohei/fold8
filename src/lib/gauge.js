@@ -80,10 +80,18 @@ function text(x, y, s, { size, color, weight = 500, family = NUM_FONT, anchor = 
 
 // ---------------------------------------------------------------------------------------------
 // Full instruments
+//
+// Every instrument accepts `parts`: 'all' (default), 'back' (bezel, face and scale only) or
+// 'front' (hub and glass only), and reports its needles in `needles` so the companion app can
+// draw them as rotating sprites between the two layers.
 // ---------------------------------------------------------------------------------------------
+function assemble(parts, defs, back, needles, front, specs, geo) {
+  const svg = parts === 'back' ? back : parts === 'front' ? front : back + needles + front;
+  return { defs, svg: `<g>${svg}</g>`, needles: specs, ...geo };
+}
 
 export function tachometer(cx, cy, r, o = {}) {
-  const { value = 0.9, accent = C.redline, ink = C.phosphor, face = 'black', label = true, model = '', glass = true } = o;
+  const { value = 0.9, accent = C.redline, ink = C.phosphor, face = 'black', label = true, model = '', glass = true, parts = 'all' } = o;
   const shell = gaugeShell(cx, cy, r, { face, hood: glass });
   const R = shell.rFace;
   const scale = { min: 0, max: 8, ...DEFAULT_SCALE };
@@ -108,14 +116,14 @@ export function tachometer(cx, cy, r, o = {}) {
     s += text(cx, cy + R * 0.52, '× 1000', { size: R * 0.075, color: ink, weight: 500, ls: R * 0.004, opacity: 0.85 });
   }
   if (model) s += text(cx, cy - R * 0.36, model, { size: R * 0.085, color: o.modelColor || accent, weight: 800, family: 'Archivo', stretch: '125%', ls: R * 0.01 });
-  const nd = needle(cx, cy, R * 0.86, angleOf(value, 0, 8, 135, 270), { color: o.needleColor || '#F3F0E6', width: R * 0.05 });
-  s += nd.svg + hub(cx, cy, R * 0.085, shell.P);
-  s += glass ? shell.front : '';
-  return { defs: shell.defs + nd.defs, svg: `<g>${s}</g>` };
+  const spec = { role: 'tach', cx, cy, len: R * 0.86, width: R * 0.05, tail: 0.2, color: o.needleColor || '#F3F0E6', min: 0, max: 8, a0: 135, sweep: 270, value };
+  const nd = needle(cx, cy, spec.len, angleOf(value, 0, 8, 135, 270), { color: spec.color, width: spec.width });
+  const front = hub(cx, cy, R * 0.085, shell.P) + (glass ? shell.front : '');
+  return assemble(parts, shell.defs + nd.defs, s, nd.svg, front, [spec], { cx, cy, r, rFace: R });
 }
 
 export function speedometer(cx, cy, r, o = {}) {
-  const { value = 0, ink = C.phosphor, face = 'black' } = o;
+  const { value = 0, ink = C.phosphor, face = 'black', parts = 'all' } = o;
   const shell = gaugeShell(cx, cy, r, { face });
   const R = shell.rFace;
   const scale = { min: 0, max: 260, ...DEFAULT_SCALE };
@@ -140,14 +148,15 @@ export function speedometer(cx, cy, r, o = {}) {
     s += text(dx, oy + oh / 2, digits[i], { size: oh * 0.8, color: last ? '#111' : '#EDEBE4', weight: 500 });
     if (i) s += `<line x1="${f(ox + (ow / digits.length) * i)}" y1="${f(oy)}" x2="${f(ox + (ow / digits.length) * i)}" y2="${f(oy + oh)}" stroke="#1F2022" stroke-width="${f(R * 0.006)}"/>`;
   }
-  const nd = needle(cx, cy, R * 0.86, angleOf(value, 0, 260, 135, 270), { color: '#F3F0E6', width: R * 0.05 });
-  s += nd.svg + hub(cx, cy, R * 0.085, shell.P) + shell.front;
-  return { defs: shell.defs + nd.defs, svg: `<g>${s}</g>` };
+  const spec = { role: 'speed', cx, cy, len: R * 0.86, width: R * 0.05, tail: 0.2, color: '#F3F0E6', min: 0, max: 260, a0: 135, sweep: 270, value };
+  const nd = needle(cx, cy, spec.len, angleOf(value, 0, 260, 135, 270), { color: spec.color, width: spec.width });
+  const front = hub(cx, cy, R * 0.085, shell.P) + shell.front;
+  return assemble(parts, shell.defs + nd.defs, s, nd.svg, front, [spec], { cx, cy, r, rFace: R });
 }
 
 // Dual instrument: upper arc + lower arc, two needles from a common hub.
 function dualGauge(cx, cy, r, o) {
-  const { ink = C.phosphor, face = 'black', upper, lower } = o;
+  const { ink = C.phosphor, face = 'black', upper, lower, parts = 'all' } = o;
   const shell = gaugeShell(cx, cy, r, { face });
   const R = shell.rFace;
   const rOut = R * 0.93;
@@ -169,21 +178,25 @@ function dualGauge(cx, cy, r, o) {
     if (g.glyph) s += glyph(g.glyph, { cx, cy: cy + g.glyphDy * R, size: R * 0.24, color: ink, stroke: 1.8 });
     if (g.unit) s += text(cx, cy + g.unitDy * R, g.unit, { size: R * 0.09, color: ink, weight: 500, opacity: 0.85 });
   }
+  let needles = '';
+  const specs = [];
   for (const g of [upper, lower]) {
-    const nd = needle(cx, cy, R * 0.8, angleOf(g.value, g.min, g.max, g.a0, g.sweep), { color: '#F3F0E6', width: R * 0.05, tail: 0.12 });
-    s += nd.svg;
+    const spec = { role: g.role, cx, cy, len: R * 0.8, width: R * 0.05, tail: 0.12, color: '#F3F0E6', min: g.min, max: g.max, a0: g.a0, sweep: g.sweep, value: g.value };
+    const nd = needle(cx, cy, spec.len, angleOf(g.value, g.min, g.max, g.a0, g.sweep), { color: spec.color, width: spec.width, tail: spec.tail });
+    needles += nd.svg;
     defs += nd.defs;
+    specs.push(spec);
   }
-  s += hub(cx, cy, R * 0.085, shell.P) + shell.front;
-  return { defs, svg: `<g>${s}</g>` };
+  const front = hub(cx, cy, R * 0.085, shell.P) + shell.front;
+  return assemble(parts, defs, s, needles, front, specs, { cx, cy, r, rFace: R });
 }
 
 export function oilGauge(cx, cy, r, o = {}) {
   return dualGauge(cx, cy, r, {
     ...o,
-    upper: { min: 25, max: 150, a0: 205, sweep: 130, major: 25, minor: 12.5, red: [125, 150], value: 108,
+    upper: { role: 'oiltemp', min: 25, max: 150, a0: 205, sweep: 130, major: 25, minor: 12.5, red: [125, 150], value: 108,
       labels: [[50, '50'], [100, '100'], [150, '150']], unit: '°C', unitDy: -0.3 },
-    lower: { min: 0, max: 10, a0: 155, sweep: -130, major: 2, minor: 1, value: 7.2,
+    lower: { role: 'oilpress', min: 0, max: 10, a0: 155, sweep: -130, major: 2, minor: 1, value: 7.2,
       labels: [[0, '0'], [5, '5'], [10, '10']], unit: 'bar', unitDy: 0.3 },
   });
 }
@@ -191,16 +204,16 @@ export function oilGauge(cx, cy, r, o = {}) {
 export function fuelGauge(cx, cy, r, o = {}) {
   return dualGauge(cx, cy, r, {
     ...o,
-    upper: { min: 0, max: 1, a0: 205, sweep: 130, major: 0.25, minor: 0.125, red: [0, 0.125], value: 0.78,
+    upper: { role: 'fuel', min: 0, max: 1, a0: 205, sweep: 130, major: 0.25, minor: 0.125, red: [0, 0.125], value: 0.78,
       labels: [[0, '0'], [0.5, '½'], [1, '1']], glyph: 'fuel', glyphDy: -0.3 },
-    lower: { min: 0, max: 1, a0: 155, sweep: -130, major: 0.5, minor: 0.25, value: 0.82,
+    lower: { role: 'oillevel', min: 0, max: 1, a0: 155, sweep: -130, major: 0.5, minor: 0.25, value: 0.82,
       labels: [[0, 'min'], [1, 'max']], glyph: 'droplet', glyphDy: 0.3 },
   });
 }
 
 // Rally-style stopwatch at rest (00:00) — avoids showing a "wrong" wall-clock time.
 export function stopwatch(cx, cy, r, o = {}) {
-  const { ink = C.phosphor, face = 'black', accent = C.redline } = o;
+  const { ink = C.phosphor, face = 'black', accent = C.redline, parts = 'all' } = o;
   const shell = gaugeShell(cx, cy, r, { face });
   const R = shell.rFace;
   const scale = { min: 0, max: 60, a0: -90, sweep: 360 };
@@ -217,11 +230,13 @@ export function stopwatch(cx, cy, r, o = {}) {
   const sx = cx, sy = cy + R * 0.34, sr = R * 0.2;
   s += `<circle cx="${f(sx)}" cy="${f(sy)}" r="${f(sr)}" fill="#0C0D0E" stroke="${ink}" stroke-opacity=".5" stroke-width="${f(R * 0.008)}"/>`;
   s += `<path d="${tickPath(sx, sy, sr * 0.92, sr * 0.2, range(0, 27, 3), { min: 0, max: 30, a0: -90, sweep: 360 })}" stroke="${ink}" stroke-width="${f(R * 0.01)}" opacity=".85"/>`;
-  s += `<line x1="${f(sx)}" y1="${f(sy)}" x2="${f(sx)}" y2="${f(sy - sr * 0.78)}" stroke="#F3F0E6" stroke-width="${f(R * 0.018)}" stroke-linecap="round"/>`;
   s += text(cx - R * 0.36, cy, '1/5 s', { size: R * 0.07, color: ink, weight: 500, opacity: 0.7 });
-  const nd = needle(cx, cy, R * 0.9, -90, { color: accent, width: R * 0.035, tail: 0.22 });
-  s += nd.svg + hub(cx, cy, R * 0.07, shell.P) + shell.front;
-  return { defs: shell.defs + nd.defs, svg: `<g>${s}</g>` };
+  const minSpec = { role: 'stopwatch_min', type: 'line', cx: sx, cy: sy, len: sr * 0.78, width: R * 0.018, tail: 0, color: '#F3F0E6', min: 0, max: 30, a0: -90, sweep: 360, value: 0 };
+  const secSpec = { role: 'stopwatch', cx, cy, len: R * 0.9, width: R * 0.035, tail: 0.22, color: accent, min: 0, max: 60, a0: -90, sweep: 360, value: 0 };
+  const minHand = `<line x1="${f(sx)}" y1="${f(sy)}" x2="${f(sx)}" y2="${f(sy - minSpec.len)}" stroke="${minSpec.color}" stroke-width="${f(minSpec.width)}" stroke-linecap="round"/>`;
+  const nd = needle(cx, cy, secSpec.len, -90, { color: accent, width: secSpec.width, tail: secSpec.tail });
+  const front = hub(cx, cy, R * 0.07, shell.P) + shell.front;
+  return assemble(parts, shell.defs + nd.defs, s, minHand + nd.svg, front, [minSpec, secSpec], { cx, cy, r, rFace: R });
 }
 
 // ---------------------------------------------------------------------------------------------

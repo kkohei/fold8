@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<wallpaper xmlns:android="http://schemas.android.com/apk/res/android"
+    android:thumbnail="@drawable/wallpaper_thumb"
+    android:description="@string/wallpaper_desc"
+    android:author="@string/app_name"
+    android:settingsActivity="app.ducktail73.SettingsActivity"
+    android:showMetadataInPreview="false"
+    android:supportsMultipleDisplays="true" />

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="schwarz">#FF121314</color>
+    <color name="ink">#FFECE8DC</color>
+    <color name="redline">#FFE0362C</color>
+    <color name="phosphor">#FFDCE8CD</color>
+    <color name="ic_bg">#FF121314</color>
+</resources>

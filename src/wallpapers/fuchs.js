@@ -4,9 +4,7 @@ import { f, svgDoc, stops } from '../lib/svg.js';
 import { wheel } from '../lib/wheel.js';
 import { paintDefs, paintBase, paintGloss } from './paint.js';
 
-export function fuchsWall(W, H, { screen, body = 'weiss', accent }) {
-  const { defs: pdefs, P, dark } = paintDefs(W, H, body);
-  const color = dark ? accent.onDark : accent.hex;
+export function fuchsLayout(W, H, screen) {
   const isMain = screen === 'main';
   const tall = H > W;
   let cx, cy, R;
@@ -20,12 +18,20 @@ export function fuchsWall(W, H, { screen, body = 'weiss', accent }) {
     cx = W * 0.78;
     cy = H * 0.8;
   }
-  const rArch = R * 1.075;
-  const archCy = cy - R * 0.03;
+  return { cx, cy, R, rArch: R * 1.075, archCy: cy - R * 0.03 };
+}
+
+// layers: 'all' (default) | 'bg' (everything except the turning wheel parts, the centre cap and
+// the arch shade) | 'spin' | 'top' (centre cap + arch shade). Used by the companion live wallpaper.
+export function fuchsWall(W, H, { screen, body = 'weiss', accent, layers = 'all' }) {
+  const { defs: pdefs, P, dark } = paintDefs(W, H, body);
+  const color = dark ? accent.onDark : accent.hex;
+  const { cx, cy, R, rArch, archCy } = fuchsLayout(W, H, screen);
   const stripeH = R * 0.085;
   const stripeY = cy - R * 0.5;
   const gap = R * 0.035;
-  const wh = wheel(cx, cy, R, { accent: color, rotation: -90 + 12 });
+  const wheelParts = { all: 'all', bg: 'base', spin: 'spin', top: 'top' }[layers];
+  const wh = wheel(cx, cy, R, { accent: color, rotation: -90 + 12, parts: wheelParts });
   const defs = `${pdefs}${wh.defs}
   <mask id="${P}body" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}">
     <rect width="${W}" height="${H}" fill="#fff"/><circle cx="${f(cx)}" cy="${f(archCy)}" r="${f(rArch)}" fill="#000"/></mask>
@@ -36,10 +42,13 @@ export function fuchsWall(W, H, { screen, body = 'weiss', accent }) {
     ? [[0.66, '#FFFFFF', 0], [0.7, '#FFFFFF', 0.07], [0.8, '#FFFFFF', 0.02], [0.86, '#000000', 0.18], [1, '#000000', 0]]
     : [[0.66, '#FFFFFF', 0], [0.7, '#FFFFFF', 0.7], [0.8, '#FFFFFF', 0.15], [0.86, '#5E5A52', 0.07], [1, '#5E5A52', 0]])}</radialGradient>
   <linearGradient id="${P}shade" gradientUnits="userSpaceOnUse" x1="0" y1="${f(cy - R)}" x2="0" y2="${f(cy)}">${stops([[0, '#000', 0.55], [0.45, '#000', 0.12], [1, '#000', 0]])}</linearGradient>`;
+  const shade = `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(R)}" fill="url(#${P}shade)"/>`;
+  if (layers === 'spin') return { svg: svgDoc(W, H, wh.svg, { defs }) };
+  if (layers === 'top') return { svg: svgDoc(W, H, wh.svg + shade, { defs }) };
   const inner = `
   <circle cx="${f(cx)}" cy="${f(archCy)}" r="${f(rArch)}" fill="url(#${P}well)"/>
   ${wh.svg}
-  <circle cx="${f(cx)}" cy="${f(cy)}" r="${f(R)}" fill="url(#${P}shade)"/>
+  ${layers === 'all' ? shade : ''}
   <g mask="url(#${P}body)">
     ${paintBase(W, H, P)}
     <rect x="-10" y="${f(stripeY)}" width="${f(cx + 10)}" height="${f(stripeH)}" fill="${color}" mask="url(#${P}stripe)"/>

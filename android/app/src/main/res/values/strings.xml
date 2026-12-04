@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DUCKTAIL \'73</string>
+    <string name="wallpaper_name">DUCKTAIL \'73 ライブ壁紙</string>
+    <string name="wallpaper_desc">メーターの針やホイールが動くライブ壁紙。音楽を再生すると走り出します。</string>
+    <string name="widget_name">DUCKTAIL \'73 カーステレオ</string>
+    <string name="widget_desc">再生中の曲名とアーティストを表示し、ピアノキーで操作できる70年代風カーステレオ</string>
+    <string name="listener_name">DUCKTAIL \'73（再生中の曲の表示）</string>
+
+    <string name="settings_subtitle">ライブ壁紙とカーステレオ・ウィジェット</string>
+    <string name="section_setup">セットアップ</string>
+    <string name="section_wallpaper">ライブ壁紙</string>
+    <string name="section_widget">カーステレオ・ウィジェット</string>
+    <string name="section_about">このアプリについて</string>
+
+    <string name="access_label">通知へのアクセス</string>
+    <string name="access_on">許可済み：曲名と再生状態を表示できます</string>
+    <string name="access_off">未許可：曲名の表示とボタン操作に必要です</string>
+    <string name="access_btn">許可する</string>
+    <string name="access_note">通知の内容は読み取りません。使うのは、再生中の曲名・アーティスト・再生位置の取得と、再生／一時停止／曲送りの操作だけです。\n\n許可のスイッチが押せない（グレー表示の）ときは、Android の「制限付き設定」が働いています。下の「アプリ情報」を開き、右上の︙メニューから「制限付き設定を許可」をタップしてから、もう一度「許可する」を押してください。</string>
+    <string name="app_info_btn">アプリ情報を開く</string>
+    <string name="wallpaper_label">ライブ壁紙</string>
+    <string name="wallpaper_on">設定済み</string>
+    <string name="wallpaper_off">未設定</string>
+    <string name="wallpaper_btn">壁紙に設定</string>
+    <string name="wallpaper_btn_again">設定し直す</string>
+    <string name="widget_label">ホーム画面のウィジェット</string>
+    <string name="widget_count">%d 個を配置済み</string>
+    <string name="widget_none">未配置</string>
+    <string name="widget_btn">ホーム画面に追加</string>
+    <string name="widget_manual">ホーム画面の何もない所を長押し →「ウィジェット」→「DUCKTAIL \'73」から追加してください。</string>
+
+    <string name="preview_hint">プレビュー（デモ走行をくり返します）</string>
+    <string name="scene_label">シーン</string>
+    <string name="scene_drehzahl">タコメーター</string>
+    <string name="scene_drehzahl_desc">大きな回転計。音楽に合わせてシフトアップしながら針が上下します</string>
+    <string name="scene_instrumente">5連メーター</string>
+    <string name="scene_instrumente_desc">燃料・油温/油圧・回転・速度・ストップウォッチ（曲の経過時間）。カバー画面ではタコメーターになります</string>
+    <string name="scene_fuchs">ホイール</string>
+    <string name="scene_fuchs_desc">5本スポークのホイールが回り、ボディに映り込みが流れます</string>
+    <string name="scene_stripe">サイドストライプ</string>
+    <string name="scene_stripe_desc">サイドのレタリング。走行中はボディに映り込みが流れます</string>
+    <string name="body_label">ボディカラー</string>
+    <string name="body_weiss">ホワイト</string>
+    <string name="body_schwarz">ブラック</string>
+    <string name="accent_label">アクセントカラー</string>
+    <string name="accent_rot">レッド</string>
+    <string name="accent_blau">ブルー</string>
+    <string name="accent_gruen">グリーン</string>
+    <string name="body_hint">ボディカラーとアクセントカラーは「ホイール」と「サイドストライプ」に反映されます。</string>
+    <string name="opt_music">音楽の再生中に走らせる</string>
+    <string name="opt_ignition">画面オンでメーターのテストスイープ</string>
+    <string name="opt_smooth">なめらか表示（60fps）・オフで30fps</string>
+
+    <string name="dial_label">ダイヤルの照明</string>
+    <string name="dial_amber">アンバー</string>
+    <string name="dial_green">グリーン</string>
+    <string name="widget_help">左のつまみ：再生／一時停止\n右のつまみ：次の曲\nダイヤル：音楽アプリを開く\nピアノキー：前の曲・再生／一時停止・次の曲・音量−・音量＋\n左下のプレート：この設定画面\n\n横長の1段サイズにすると、つまみとダイヤルだけのコンパクト表示になります。</string>
+
+    <string name="about_privacy">インターネットへのアクセス権限を持たず、データの収集や送信は一切しません。音声の録音や解析もしません（メーターの動きは、再生／停止に合わせたシミュレーションです）。</string>
+    <string name="about_trademark">非公式のファンメイド作品です。実在の自動車メーカーやカーオーディオメーカーとは関係がなく、ロゴや商標は使用していません。</string>
+    <string name="version">バージョン %s</string>
+
+    <string name="radio_no_access_title">通知へのアクセスを許可してください</string>
+    <string name="radio_no_access_hint">タップして設定を開く</string>
+    <string name="radio_standby_title">STANDBY</string>
+    <string name="radio_standby_hint">音楽を再生すると曲名が表示されます</string>
+
+    <string name="cd_prev">前の曲</string>
+    <string name="cd_play">再生／一時停止</string>
+    <string name="cd_next">次の曲</string>
+    <string name="cd_vol_down">音量を下げる</string>
+    <string name="cd_vol_up">音量を上げる</string>
+    <string name="cd_open">音楽アプリを開く</string>
+    <string name="cd_settings">DUCKTAIL \'73 の設定</string>
+</resources>

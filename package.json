@@ -9,7 +9,10 @@
     "build:wallpapers": "node src/build.js wallpapers",
     "build:icons": "node src/build.js icons",
     "build:aod": "node src/build.js aod",
-    "build:preview": "node src/build.js preview"
+    "build:preview": "node src/build.js preview",
+    "build:android-assets": "node src/android/assets.js && node src/android/widget-layouts.js",
+    "build:apk": "node src/android/build-apk.js",
+    "preview:android": "node src/android/preview.js"
   },
   "license": "UNLICENSED",
   "dependencies": {

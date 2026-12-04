@@ -26,40 +26,64 @@ export function leatherette(W, H, { P = uidOf('lt'), u = Math.max(W, H) / 64, gl
   return { defs, svg };
 }
 
-export function instrumente(W, H, { accent } = {}) {
+export function instrumenteLayout(W, H) {
   const yc = H * (H > W ? 0.63 : 0.6);
-  const lt = leatherette(W, H, { glow: [0.5, yc / H] });
   const rt = Math.min((W * 0.94) / 8.68, H * 0.2);
   const r2 = rt * 0.86, r3 = rt * 0.76, gap = rt * 0.05;
   const xc = W / 2;
   const x2 = rt + gap + r2, x3 = x2 + r2 + gap + r3;
-  const P = uidOf('ck');
-  const ds = dropShadow(`${P}ds`, { dy: rt * 0.07, blur: rt * 0.07, opacity: 0.75 });
-  const parts = [
-    [fuelGauge(xc - x3, yc + rt * 0.16, r3), 0],
-    [stopwatch(xc + x3, yc + rt * 0.16, r3, { accent: C.redline }), 0],
-    [oilGauge(xc - x2, yc + rt * 0.05, r2), 0],
-    [speedometer(xc + x2, yc + rt * 0.05, r2), 0],
-    [tachometer(xc, yc, rt, { model: '2.7', modelColor: accent?.onDark || C.redline, markerColor: accent?.onDark || C.redline }), 0],
-  ];
-  let defs = lt.defs + ds;
-  let body = lt.svg;
-  for (const [p] of parts) {
-    defs += p.defs;
-    body += `<g filter="url(#${P}ds)">${p.svg}</g>`;
-  }
-  return { svg: svgDoc(W, H, body, { defs }) };
+  return { yc, rt, r2, r3, xc, x2, x3 };
 }
 
-export function drehzahl(W, H, { accent } = {}) {
+// parts: see gauge.js ('all' | 'back' | 'front').
+export function instrumenteGauges(W, H, { accent, parts = 'all' } = {}) {
+  const { yc, rt, r2, r3, xc, x2, x3 } = instrumenteLayout(W, H);
+  const mark = accent?.onDark || C.redline;
+  return [
+    fuelGauge(xc - x3, yc + rt * 0.16, r3, { parts }),
+    stopwatch(xc + x3, yc + rt * 0.16, r3, { accent: C.redline, parts }),
+    oilGauge(xc - x2, yc + rt * 0.05, r2, { parts }),
+    speedometer(xc + x2, yc + rt * 0.05, r2, { parts }),
+    tachometer(xc, yc, rt, { model: '2.7', modelColor: mark, markerColor: mark, parts }),
+  ];
+}
+
+export function instrumente(W, H, { accent, parts = 'all' } = {}) {
+  const { yc, rt } = instrumenteLayout(W, H);
+  const lt = leatherette(W, H, { glow: [0.5, yc / H] });
+  const P = uidOf('ck');
+  const ds = dropShadow(`${P}ds`, { dy: rt * 0.07, blur: rt * 0.07, opacity: 0.75 });
+  const gauges = instrumenteGauges(W, H, { accent, parts });
+  let defs = lt.defs + ds;
+  let body = lt.svg;
+  for (const g of gauges) {
+    defs += g.defs;
+    body += `<g filter="url(#${P}ds)">${g.svg}</g>`;
+  }
+  return { svg: svgDoc(W, H, body, { defs }), gauges };
+}
+
+export function drehzahlLayout(W, H) {
   const tall = H > W;
   // Keep the top ~30% free for the lock-screen clock and date.
   const r = tall ? Math.min(W * 0.52, H * 0.34) : H * 0.36;
   const cx = W / 2;
   const cy = tall ? Math.max(H * 0.3 + r * 1.02, H * 0.56) : H * 0.62;
+  return { r, cx, cy };
+}
+
+export function drehzahlGauges(W, H, { accent, parts = 'all' } = {}) {
+  const { r, cx, cy } = drehzahlLayout(W, H);
+  const mark = accent?.onDark || C.redline;
+  return [tachometer(cx, cy, r, { model: '2.7', modelColor: mark, markerColor: mark, parts })];
+}
+
+export function drehzahl(W, H, { accent, parts = 'all' } = {}) {
+  const { r, cy } = drehzahlLayout(W, H);
   const lt = leatherette(W, H, { glow: [0.5, cy / H] });
   const P = uidOf('dz');
   const ds = dropShadow(`${P}ds`, { dy: r * 0.05, blur: r * 0.06, opacity: 0.8 });
-  const t = tachometer(cx, cy, r, { model: '2.7', modelColor: accent?.onDark || C.redline, markerColor: accent?.onDark || C.redline });
-  return { svg: svgDoc(W, H, `${lt.svg}<g filter="url(#${P}ds)">${t.svg}</g>`, { defs: lt.defs + ds + t.defs }) };
+  const gauges = drehzahlGauges(W, H, { accent, parts });
+  const t = gauges[0];
+  return { svg: svgDoc(W, H, `${lt.svg}<g filter="url(#${P}ds)">${t.svg}</g>`, { defs: lt.defs + ds + t.defs }), gauges };
 }
