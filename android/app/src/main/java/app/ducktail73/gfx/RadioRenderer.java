@@ -55,13 +55,22 @@ public final class RadioRenderer {
     }
 
     /**
-     * The face's own size inside a widget of w x h: very tall or very long widgets are
-     * letterboxed (centred, transparent around) instead of stretching the faceplate.
+     * Layout variant for a widget of w x h: an index into RadioLayout.TALL_FRACTION. Tall widgets
+     * get the classic face letterboxed at about RadioLayout.FACE_ASPECT instead of a stretched one.
      */
-    public static int[] fit(int w, int h) {
-        if (w < h * RadioLayout.MIN_ASPECT) return new int[]{w, Math.max(1, Math.round(w / RadioLayout.MIN_ASPECT))};
-        if (w > h * RadioLayout.MAX_ASPECT) return new int[]{Math.max(1, Math.round(h * RadioLayout.MAX_ASPECT)), h};
-        return new int[]{w, h};
+    public static int tallVariant(float w, float h) {
+        if (isWide(w, h)) return 0;
+        float a = w / h;
+        int best = 0;
+        double bestErr = Double.MAX_VALUE;
+        for (int i = 0; i < RadioLayout.TALL_FRACTION.length; i++) {
+            double err = Math.abs(Math.log(a / RadioLayout.TALL_FRACTION[i] / RadioLayout.FACE_ASPECT));
+            if (err < bestErr) {
+                bestErr = err;
+                best = i;
+            }
+        }
+        return best;
     }
 
     /** The needle band (overlay area) in pixels for a face of w x h. */

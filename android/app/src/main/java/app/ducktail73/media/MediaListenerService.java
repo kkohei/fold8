@@ -7,7 +7,6 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
-import android.content.res.Configuration;
 import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.session.MediaController;
@@ -124,13 +123,6 @@ public class MediaListenerService extends NotificationListenerService {
         teardown();
         NowPlaying.get().setConnected(false);
         super.onDestroy();
-    }
-
-    @Override
-    public void onConfigurationChanged(Configuration newConfig) {
-        super.onConfigurationChanged(newConfig);
-        // Fold/unfold or rotation: widget sizes and density may have changed.
-        RadioUpdater.requestUpdate(this, false);
     }
 
     private void teardown() {

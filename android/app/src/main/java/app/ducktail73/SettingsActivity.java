@@ -6,6 +6,7 @@ import android.app.WallpaperManager;
 import android.appwidget.AppWidgetManager;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -15,6 +16,7 @@ import android.graphics.Insets;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.util.TypedValue;
@@ -31,6 +33,8 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.ArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import app.ducktail73.media.MediaListenerService;
 import app.ducktail73.media.NowPlaying;
@@ -58,6 +62,8 @@ public class SettingsActivity extends Activity implements NowPlaying.Listener {
     private TextView accessState, wallpaperState, widgetState;
     private TextView accessButton, wallpaperButton, widgetButton;
     private final ArrayList<Runnable> refreshers = new ArrayList<>();
+    private static final ExecutorService PREVIEW = Executors.newSingleThreadExecutor();
+    private int previewGen;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -256,8 +262,14 @@ public class SettingsActivity extends Activity implements NowPlaying.Listener {
         accessState.setTextColor(access ? OK : RED);
         accessButton.setVisibility(access ? View.GONE : View.VISIBLE);
 
-        WallpaperInfo wi = WallpaperManager.getInstance(this).getWallpaperInfo();
-        boolean wp = wi != null && wi.getComponent().equals(new ComponentName(this, DucktailWallpaperService.class));
+        WallpaperManager wm = WallpaperManager.getInstance(this);
+        ComponentName mine = new ComponentName(this, DucktailWallpaperService.class);
+        WallpaperInfo wi = wm.getWallpaperInfo();
+        boolean wp = wi != null && wi.getComponent().equals(mine);
+        if (!wp && Build.VERSION.SDK_INT >= 34) { // set on the lock screen only
+            WallpaperInfo lock = wm.getWallpaperInfo(WallpaperManager.FLAG_LOCK);
+            wp = lock != null && lock.getComponent().equals(mine);
+        }
         wallpaperState.setText(wp ? R.string.wallpaper_on : R.string.wallpaper_off);
         wallpaperState.setTextColor(wp ? OK : DIM);
         wallpaperButton.setText(wp ? R.string.wallpaper_btn_again : R.string.wallpaper_btn);
@@ -299,13 +311,31 @@ public class SettingsActivity extends Activity implements NowPlaying.Listener {
         }
     }
 
+    /** Draws the widget preview off the main thread; only the newest request is shown. */
     private void renderWidgetPreview() {
         if (widgetPreview == null) return;
-        int w = widgetPreview.getWidth();
-        if (w <= 0) w = getResources().getDisplayMetrics().widthPixels - dp(40);
-        w = Math.min(w, 1500);
-        Bitmap b = RadioUpdater.preview(this, w, Math.round(w * 0.5f));
-        widgetPreview.setImageBitmap(b);
+        int pw = widgetPreview.getWidth();
+        if (pw <= 0) pw = getResources().getDisplayMetrics().widthPixels - dp(40);
+        final int w = Math.max(1, Math.min(pw, 1500));
+        final int gen = ++previewGen;
+        final Context app = getApplicationContext();
+        PREVIEW.execute(new Runnable() {
+            @Override
+            public void run() {
+                final Bitmap b;
+                try {
+                    b = RadioUpdater.preview(app, w, Math.round(w * 0.5f));
+                } catch (RuntimeException e) {
+                    return;
+                }
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (gen == previewGen && !isDestroyed()) widgetPreview.setImageBitmap(b);
+                    }
+                });
+            }
+        });
     }
 
     private void updateScenePreview() {

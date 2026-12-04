@@ -3,6 +3,7 @@ package app.ducktail73.widget;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
+import android.content.ComponentCallbacks;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -27,6 +28,7 @@ import app.ducktail73.AssetRes;
 import app.ducktail73.Prefs;
 import app.ducktail73.R;
 import app.ducktail73.SettingsActivity;
+import app.ducktail73.gfx.RadioLayout;
 import app.ducktail73.gfx.RadioRenderer;
 import app.ducktail73.gfx.RadioState;
 import app.ducktail73.media.MediaListenerService;
@@ -35,11 +37,18 @@ import app.ducktail73.media.NowPlaying;
 /**
  * Renders the car-stereo face for every placed widget and keeps the dial needle moving.
  * All work runs on one background thread: a full update (bitmap) only when what the face shows
- * changes; while music plays and the screen is on, a partial update moves the needle each second.
+ * changes; while music plays and the screen is on, a partial update moves the needle every two
+ * seconds.
  */
 public final class RadioUpdater {
     private static final String TAG = "Ducktail73";
-    private static final long TICK_MS = 1000;
+    private static final long TICK_MS = 2000;
+    /**
+     * Largest face bitmap we send (about 6.4 MB). The system rejects widget updates whose bitmaps
+     * exceed 1.5 screens of pixels, measured once at boot (the small cover screen if the phone
+     * booted folded); bigger widgets get a scaled-down face that the ImageView stretches back.
+     */
+    private static final long MAX_FACE_PIXELS = 1_600_000L;
 
     private static Handler handler;
     private static Context app;
@@ -73,6 +82,18 @@ public final class RadioUpdater {
             HandlerThread t = new HandlerThread("radio-widget");
             t.start();
             handler = new Handler(t.getLooper());
+            // Fold/unfold and rotation change the widget's size: re-render whatever keeps us alive
+            // (wallpaper, notification listener), with or without notification access.
+            app.registerComponentCallbacks(new ComponentCallbacks() {
+                @Override
+                public void onConfigurationChanged(Configuration newConfig) {
+                    requestUpdate(app, false);
+                }
+
+                @Override
+                public void onLowMemory() {
+                }
+            });
         }
         return handler;
     }
@@ -153,7 +174,15 @@ public final class RadioUpdater {
             int[] ids = widgetIds(app);
             if (ids.length > 0) {
                 RadioState s = state(app);
-                for (int id : ids) updateOne(awm, id, s, force);
+                for (int id : ids) {
+                    try {
+                        updateOne(awm, id, s, force);
+                    } catch (RuntimeException e) {
+                        // The system dropped this widget's views: never send it a needle-only
+                        // partial update, which would become the whole (blank) widget.
+                        failed(id, e);
+                    }
+                }
             }
             syncTicker(ids.length > 0);
         } catch (RuntimeException e) {
@@ -169,25 +198,30 @@ public final class RadioUpdater {
             int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
             s.volume = max > 0 ? am.getStreamVolume(AudioManager.STREAM_MUSIC) / (float) max : 0.5f;
         }
-        NowPlaying np = NowPlaying.get();
         if (!hasAccess(c)) {
             s.mode = RadioState.OFF;
             s.title = c.getString(R.string.radio_no_access_title);
             s.artist = c.getString(R.string.radio_no_access_hint);
             return s;
         }
-        if (!np.hasSession() || (np.title().isEmpty() && !np.isPlaying())) {
+        NowPlaying np = NowPlaying.get();
+        boolean standby;
+        synchronized (np) { // one consistent snapshot, even if the track changes meanwhile
+            standby = !np.hasSession() || (np.title().isEmpty() && !np.isPlaying());
+            if (!standby) {
+                s.mode = np.isPlaying() ? RadioState.PLAYING : RadioState.PAUSED;
+                s.title = np.title().isEmpty() ? np.label() : np.title();
+                s.artist = np.artist();
+                s.source = np.label();
+                s.progress = np.progress();
+                s.seed = RadioState.seedOf(np.trackKey());
+            }
+        }
+        if (standby) {
             s.mode = RadioState.STANDBY;
             s.title = c.getString(R.string.radio_standby_title);
             s.artist = c.getString(R.string.radio_standby_hint);
-            return s;
         }
-        s.mode = np.isPlaying() ? RadioState.PLAYING : RadioState.PAUSED;
-        s.title = np.title().isEmpty() ? np.label() : np.title();
-        s.artist = np.artist();
-        s.source = np.label();
-        s.progress = np.progress();
-        s.seed = RadioState.seedOf(np.trackKey());
         return s;
     }
 
@@ -196,9 +230,9 @@ public final class RadioUpdater {
         float[] dp = sizeDp(awm.getAppWidgetOptions(id));
         int boxW = clamp(Math.round(dp[0] * dm.density), 96, 3000);
         int boxH = clamp(Math.round(dp[1] * dm.density), 40, 3000);
-        int[] fit = RadioRenderer.fit(boxW, boxH);
-        int w = fit[0], h = fit[1];
-        boolean wide = RadioRenderer.isWide(w, h);
+        boolean wide = RadioRenderer.isWide(boxW, boxH);
+        int variant = RadioRenderer.tallVariant(boxW, boxH);
+        int w = boxW, h = Math.max(1, Math.round(boxH * RadioLayout.TALL_FRACTION[variant]));
         RectF band = RadioRenderer.band(w, h);
         bands.put(id, new float[]{band.width(), dm.density});
         int level = s.mode >= RadioState.PAUSED
@@ -209,11 +243,13 @@ public final class RadioUpdater {
             return;
         }
         if (renderer == null) renderer = new RadioRenderer(AssetRes.get(app));
-        Bitmap face = renderer.render(w, h, dm.density, s);
-        RemoteViews rv = new RemoteViews(app.getPackageName(), wide ? R.layout.widget_radio_wide : R.layout.widget_radio);
-        // Letterbox: padding on the root insets the face, the needle and the touch cells alike.
-        int padX = (boxW - w) / 2, padY = (boxH - h) / 2;
-        rv.setViewPadding(R.id.root, padX, padY, boxW - w - padX, boxH - h - padY);
+        float k = (long) w * h > MAX_FACE_PIXELS ? (float) Math.sqrt(MAX_FACE_PIXELS / ((double) w * h)) : 1f;
+        Bitmap drawn = renderer.render(Math.max(1, Math.round(w * k)), Math.max(1, Math.round(h * k)), dm.density * k, s);
+        // Shared memory: the system re-sends the cached views (face included) with every partial
+        // update of the needle; this way it passes a file descriptor instead of copying pixels.
+        Bitmap face = drawn.asShared();
+        if (face != drawn) drawn.recycle();
+        RemoteViews rv = new RemoteViews(app.getPackageName(), wide ? R.layout.widget_radio_wide : RadioLayouts.CLASSIC[variant]);
         rv.setImageViewBitmap(R.id.face, face);
         rv.setViewVisibility(R.id.needle, s.mode >= RadioState.PAUSED ? View.VISIBLE : View.INVISIBLE);
         rv.setProgressBar(R.id.needle, 1000, level, false);
@@ -221,6 +257,13 @@ public final class RadioUpdater {
         awm.updateAppWidget(id, rv);
         keys.put(id, key);
         levels.put(id, level);
+    }
+
+    private static void failed(int id, RuntimeException e) {
+        keys.remove(id);
+        levels.delete(id);
+        bands.remove(id);
+        Log.w(TAG, "widget " + id + " update failed", e);
     }
 
     private static void partial(AppWidgetManager awm, int id, int level) {
@@ -253,7 +296,12 @@ public final class RadioUpdater {
                     float[] b = bands.get(id);
                     if (b == null || keys.get(id) == null) continue;
                     int level = Math.round(1000f * RadioRenderer.needleLevel(pos, b[0], b[1]));
-                    if (level != levels.get(id, -1)) partial(awm, id, level);
+                    if (level == levels.get(id, -1)) continue;
+                    try {
+                        partial(awm, id, level);
+                    } catch (RuntimeException e) {
+                        failed(id, e);
+                    }
                 }
             }
         } catch (RuntimeException e) {
@@ -266,10 +314,22 @@ public final class RadioUpdater {
     // Layout helpers
     // ---------------------------------------------------------------------------------------------
 
-    /** Widget size in dp for the current orientation. */
+    /**
+     * Widget size in dp for the current screen and orientation. Launchers may list sizes for every
+     * screen (on a Fold: cover and main, each upright and sideways); sizes that cannot fit on the
+     * screen in use are skipped.
+     */
     private static float[] sizeDp(Bundle o) {
-        boolean land = app.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+        Configuration cfg = app.getResources().getConfiguration();
+        boolean land = cfg.orientation == Configuration.ORIENTATION_LANDSCAPE;
         ArrayList<SizeF> sizes = o == null ? null : o.<SizeF>getParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES);
+        if (sizes != null && !sizes.isEmpty() && cfg.screenWidthDp > 0 && cfg.screenHeightDp > 0) {
+            ArrayList<SizeF> fit = new ArrayList<>();
+            for (SizeF z : sizes) {
+                if (z.getWidth() <= cfg.screenWidthDp + 8 && z.getHeight() <= cfg.screenHeightDp + 8) fit.add(z);
+            }
+            if (!fit.isEmpty()) sizes = fit;
+        }
         if (sizes != null && !sizes.isEmpty()) {
             SizeF best = sizes.get(0);
             for (SizeF s : sizes) {

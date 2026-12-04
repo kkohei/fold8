@@ -1,6 +1,7 @@
 package app.ducktail73.wallpaper;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.Path;
@@ -18,7 +19,7 @@ public class ScenePreviewView extends View implements SceneLoader.Callback {
     private final Motion motion = new Motion(73);
     private final Matrix crop = new Matrix();
     private final Path clip = new Path();
-    private final int screenW, screenH;
+    private int screenW, screenH;
     private Scene scene;
     private String sceneKey = "";
     private String loadingKey;
@@ -30,10 +31,26 @@ public class ScenePreviewView extends View implements SceneLoader.Callback {
 
     public ScenePreviewView(Context c) {
         super(c);
-        Rect b = c.getSystemService(WindowManager.class).getMaximumWindowMetrics().getBounds();
+        readScreen();
+        motion.ignition();
+    }
+
+    /** The shape of the screen in use: the cover screen or the main screen on a Fold. */
+    private void readScreen() {
+        Rect b = getContext().getSystemService(WindowManager.class).getMaximumWindowMetrics().getBounds();
         screenW = Math.max(1, b.width());
         screenH = Math.max(1, b.height());
-        motion.ignition();
+    }
+
+    @Override
+    protected void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        int w = screenW, h = screenH;
+        readScreen();
+        if (w != screenW || h != screenH) {
+            requestLayout();
+            setScene(kind, variant);
+        }
     }
 
     public void setScene(String kind, String variant) {
@@ -42,7 +59,11 @@ public class ScenePreviewView extends View implements SceneLoader.Callback {
         String aspect = Scene.aspectFor(screenW, screenH);
         String k = Scene.kindFor(kind, aspect);
         String key = SceneLoader.key(k, aspect, variant);
-        if (key.equals(sceneKey) || key.equals(loadingKey)) return;
+        if (key.equals(sceneKey)) {
+            loadingKey = null; // back to the scene on screen: drop any load still in flight
+            return;
+        }
+        if (key.equals(loadingKey)) return;
         loadingKey = key;
         SceneLoader.load(getContext(), k, aspect, variant, this);
     }

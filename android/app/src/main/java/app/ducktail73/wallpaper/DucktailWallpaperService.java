@@ -43,7 +43,7 @@ public class DucktailWallpaperService extends WallpaperService {
         private String loadingKey;
         private WallpaperColors colors;
         private int surfaceW, surfaceH;
-        private boolean visible, frameScheduled, receiverOn;
+        private boolean surfaceValid, destroyed, frameScheduled, receiverOn;
         private boolean screenWasOff = true;
         private boolean musicMotion, ignitionOn, smooth, powerSave;
         private boolean fallbackPlaying;
@@ -67,7 +67,7 @@ public class DucktailWallpaperService extends WallpaperService {
         private final Runnable musicPoll = new Runnable() {
             @Override
             public void run() {
-                if (!visible || NowPlaying.get().isConnected()) return;
+                if (!shown() || NowPlaying.get().isConnected()) return;
                 AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
                 fallbackPlaying = am != null && am.isMusicActive();
                 syncMusic();
@@ -95,6 +95,7 @@ public class DucktailWallpaperService extends WallpaperService {
 
         @Override
         public void onDestroy() {
+            destroyed = true;
             stopFrames();
             main.removeCallbacksAndMessages(null);
             NowPlaying.get().removeListener(this);
@@ -110,13 +111,21 @@ public class DucktailWallpaperService extends WallpaperService {
         }
 
         @Override
+        public void onSurfaceCreated(SurfaceHolder holder) {
+            super.onSurfaceCreated(holder);
+            surfaceValid = true;
+        }
+
+        @Override
         public void onSurfaceChanged(SurfaceHolder holder, int format, int width, int height) {
             super.onSurfaceChanged(holder, format, width, height);
+            surfaceValid = true;
             surfaceW = width;
             surfaceH = height;
             ensureScene();
             updateCrop();
             drawNow();
+            kick(); // a surface recreated while visible gets no new onVisibilityChanged(true)
         }
 
         @Override
@@ -127,14 +136,19 @@ public class DucktailWallpaperService extends WallpaperService {
 
         @Override
         public void onSurfaceDestroyed(SurfaceHolder holder) {
-            visible = false;
+            surfaceValid = false;
             stopFrames();
             super.onSurfaceDestroyed(holder);
         }
 
+        /** Visible (as the framework reports it), with a live surface, and not destroyed. */
+        private boolean shown() {
+            return !destroyed && surfaceValid && isVisible();
+        }
+
         @Override
         public void onVisibilityChanged(boolean v) {
-            visible = v;
+            if (destroyed) return;
             if (v) {
                 if (screenWasOff || !motion.isEngineOn()) {
                     if (ignitionOn || demo) motion.ignition();
@@ -198,14 +212,18 @@ public class DucktailWallpaperService extends WallpaperService {
             String kind = Scene.kindFor(Prefs.scene(prefs), aspect);
             String variant = Prefs.variant(prefs);
             String key = SceneLoader.key(kind, aspect, variant);
-            if (key.equals(sceneKey) || key.equals(loadingKey)) return;
+            if (key.equals(sceneKey)) {
+                loadingKey = null; // back to the scene on screen: drop any load still in flight
+                return;
+            }
+            if (key.equals(loadingKey)) return;
             loadingKey = key;
             SceneLoader.load(DucktailWallpaperService.this, kind, aspect, variant, this);
         }
 
         @Override
         public void onSceneLoaded(String key, Scene s) {
-            if (!key.equals(loadingKey)) return;
+            if (destroyed || !key.equals(loadingKey)) return;
             loadingKey = null;
             if (s == null) return;
             scene = s;
@@ -237,7 +255,7 @@ public class DucktailWallpaperService extends WallpaperService {
         // -----------------------------------------------------------------------------------------
 
         private void kick() {
-            if (!visible || frameScheduled || surfaceW <= 0) return;
+            if (!shown() || frameScheduled || surfaceW <= 0) return;
             frameScheduled = true;
             lastFrame = 0;
             Choreographer.getInstance().postFrameCallback(this);
@@ -252,7 +270,7 @@ public class DucktailWallpaperService extends WallpaperService {
         @Override
         public void doFrame(long nanos) {
             frameScheduled = false;
-            if (!visible) return;
+            if (!shown()) return;
             float dt = lastFrame == 0 ? 1f / 60f : (nanos - lastFrame) / 1e9f;
             lastFrame = nanos;
             if (demo) {
@@ -287,6 +305,7 @@ public class DucktailWallpaperService extends WallpaperService {
         }
 
         private void drawNow() {
+            if (destroyed || !surfaceValid) return;
             SurfaceHolder h = getSurfaceHolder();
             if (h == null || surfaceW <= 0) return;
             Canvas c;

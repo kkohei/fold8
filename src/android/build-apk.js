@@ -132,7 +132,7 @@ export async function buildApk({ quiet = false } = {}) {
   run(tools.zipalign, ['-f', '-p', '4', baseApk, aligned]);
   fs.mkdirSync(path.dirname(OUT), { recursive: true });
   run(tools.apksigner, ['sign', '--ks', KEYSTORE, '--ks-pass', 'pass:android', '--key-pass', 'pass:android',
-    '--ks-key-alias', 'ducktail73', '--min-sdk-version', String(MIN_SDK), '--out', OUT, aligned]);
+    '--ks-key-alias', 'ducktail73', '--min-sdk-version', String(MIN_SDK), '--v4-signing-enabled', 'false', '--out', OUT, aligned]);
   run(tools.apksigner, ['verify', '--min-sdk-version', String(MIN_SDK), OUT]);
   const size = (fs.statSync(OUT).size / 1048576).toFixed(1);
   log(`apk: ${path.relative(ROOT, OUT)} (${size} MB, v${VERSION.name}) in ${((Date.now() - t0) / 1000).toFixed(1)} s`);

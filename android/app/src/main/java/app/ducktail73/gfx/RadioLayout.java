@@ -8,9 +8,11 @@ public final class RadioLayout {
     /** Widgets wider than this aspect ratio use the single-row layout. */
     public static final float WIDE_ASPECT = 3.0f;
 
-    /** Widgets taller than MIN_ASPECT or wider than MAX_ASPECT are letterboxed to keep the face in shape. */
-    public static final float MIN_ASPECT = 1.3f;
-    public static final float MAX_ASPECT = 9.0f;
+    /** The classic face is drawn at about this aspect ratio in tall widgets (letterboxed). */
+    public static final float FACE_ASPECT = 1.3f;
+
+    /** Share of the widget height the face takes in each layout variant (index 0: not letterboxed). */
+    public static final float[] TALL_FRACTION = {1f, 0.808f, 0.654f, 0.523f, 0.415f, 0.331f};
 
     public static final float[] C_PLATE = {0.006f, 0.02f, 0.994f, 0.95f};
     public static final float[] C_DIAL = {0.205f, 0.1f, 0.795f, 0.585f};
