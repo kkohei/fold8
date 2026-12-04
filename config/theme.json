@@ -1,0 +1,28 @@
+{
+  "name": "DUCKTAIL '73",
+  "slug": "ducktail73",
+  "decal": {
+    "text": "RS 2.7",
+    "tech": "2687 cm³ · 210 PS · 6300 U/min · 1973"
+  },
+  "colors": {
+    "weiss": "#F1EFE8",
+    "weissHi": "#F8F7F2",
+    "weissLo": "#E3E0D7",
+    "schwarz": "#121314",
+    "schwarzHi": "#1D1E20",
+    "phosphor": "#DCE8CD",
+    "redline": "#E0362C",
+    "ink": "#151617",
+    "techGray": "#9C978C"
+  },
+  "accents": {
+    "rot":   { "label": "Rot",  "hex": "#C8202B", "onDark": "#DC3139" },
+    "blau":  { "label": "Blau", "hex": "#1F4E9E", "onDark": "#3A6CCB" },
+    "gruen": { "label": "Grün", "hex": "#1E7A45", "onDark": "#2E9C5B" }
+  },
+  "devices": {
+    "fold8":       { "label": "Galaxy Z Fold8",       "main": [2448, 1848], "cover": [1248, 1972] },
+    "fold8-ultra": { "label": "Galaxy Z Fold8 Ultra", "main": [2256, 2504], "cover": [1080, 2520] }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "ducktail73-fold8-theme",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Original Galaxy Z Fold8 theme assets inspired by the 1973 ducktail Rennsport era",
+  "type": "module",
+  "scripts": {
+    "build": "node src/build.js",
+    "build:wallpapers": "node src/build.js wallpapers",
+    "build:icons": "node src/build.js icons",
+    "build:aod": "node src/build.js aod",
+    "build:preview": "node src/build.js preview"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@fontsource-variable/archivo": "^5.3.0",
+    "@fontsource/barlow-semi-condensed": "^5.3.0",
+    "@fontsource/michroma": "^5.3.0",
+    "@fontsource/noto-sans-jp": "^5.3.1",
+    "lucide-static": "^1.87.0"
+  },
+  "devDependencies": {
+    "sharp": "^0.35.6"
+  }
+}
